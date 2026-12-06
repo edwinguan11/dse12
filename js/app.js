@@ -101,8 +101,8 @@
   /* ---------- 狀態 ---------- */
   let state = load();
   let session = null;
-  let drillFilter = { text: "all", tag: "all", count: 20, minutes: 0 };
-  let cardFilter = { text: "all", count: 20 };
+  let drillFilter = { texts: [], tag: "all", count: 20, minutes: 0 };
+  let cardFilter = { texts: [], count: 20 };
   let tick = null;
   let cardQueue = [];
   let cardIdx = 0;
@@ -519,25 +519,28 @@
   /* ---------- 練習 ---------- */
   function renderDrillSetup(app) {
     const y2025 = location.hash.includes("y=2025");
+    const sel = drillFilter.texts;
     const list = y2025 ? pool().filter(q => q.year === 2025) : pool().filter(q => {
-      if (drillFilter.text !== "all" && q.text !== drillFilter.text) return false;
+      if (sel.length && (!q.text || sel.indexOf(q.text) < 0)) return false;
       if (drillFilter.tag !== "all" && q.tag !== drillFilter.tag) return false;
       return true;
     });
     const n = drillFilter.count > 0 ? Math.min(drillFilter.count, list.length) : list.length;
-    const timeLabel = drillFilter.minutes ? drillFilter.minutes + " 分鐘" : "不限時";
+    const mins = drillFilter.minutes;
+    const timeLabel = mins ? mins + " 分鐘" : "不限時";
     app.innerHTML = `
       <div class="eyebrow">題庫</div>
       <h1>${y2025 ? "2025 年真題" : "練習"}</h1>
-      <p class="lead mt8">${y2025 ? "2025 年卷一甲部八題，按考評報告重建。" : "自己選篇章、題型、題數與時間。"}</p>
+      <p class="lead mt8">${y2025 ? "2025 年卷一甲部八題，按考評報告重建。" : "篇章可多選；題數與時間自己定。"}</p>
 
       ${y2025 ? "" : `
       <div class="card mt16">
-        <div class="card-h"><b>篇章</b></div>
+        <div class="card-h"><b>篇章</b><span>${sel.length ? "已選 " + sel.length + " 篇" : "全部"}</span></div>
         <div class="chips" id="ftext">
-          <span class="chip ${drillFilter.text === "all" ? "on" : ""}" data-v="all">全部</span>
-          ${TEXTS.filter(t => t.done).map(t => `<span class="chip ${drillFilter.text === t.id ? "on" : ""}" data-v="${t.id}">${esc(t.short)}</span>`).join("")}
+          <span class="chip ${sel.length === 0 ? "on" : ""}" data-v="all">全部</span>
+          ${TEXTS.filter(t => t.done).map(t => `<span class="chip ${sel.indexOf(t.id) >= 0 ? "on" : ""}" data-v="${t.id}">${esc(t.short)}</span>`).join("")}
         </div>
+        <p class="small muted mt8">可選多篇；再按一次取消。</p>
         <div class="card-h mt16"><b>題型</b></div>
         <div class="chips" id="ftag">
           <span class="chip ${drillFilter.tag === "all" ? "on" : ""}" data-v="all">全部</span>
@@ -552,7 +555,13 @@
         </div>
         <div class="card-h mt16"><b>限時</b></div>
         <div class="chips" id="fmin">
-          ${[0, 10, 20, 30, 45].map(v => `<span class="chip ${drillFilter.minutes === v ? "on" : ""}" data-v="${v}">${v ? v + " 分鐘" : "不限時"}</span>`).join("")}
+          ${[0, 10, 20, 30, 45].map(v => `<span class="chip ${mins === v ? "on" : ""}" data-v="${v}">${v ? v + " 分鐘" : "不限時"}</span>`).join("")}
+        </div>
+        <div class="row mt12" style="gap:8px;align-items:center">
+          <span class="small muted">自訂</span>
+          <input class="fill" id="fminCustom" type="number" inputmode="numeric" min="1" max="240"
+            value="${mins && [0, 10, 20, 30, 45].indexOf(mins) < 0 ? mins : ""}" placeholder="分鐘" style="width:92px">
+          <span class="small muted">分鐘（留空＝不限時）</span>
         </div>
       </div>
 
@@ -563,11 +572,27 @@
       </div>`;
 
     if (!y2025) {
-      $$("#ftext .chip").forEach(c => c.onclick = () => { drillFilter.text = c.dataset.v; renderDrillSetup(app); });
+      $$("#ftext .chip").forEach(c => c.onclick = () => {
+        const v = c.dataset.v;
+        if (v === "all") drillFilter.texts = [];
+        else {
+          const i = drillFilter.texts.indexOf(v);
+          if (i >= 0) drillFilter.texts.splice(i, 1); else drillFilter.texts.push(v);
+        }
+        renderDrillSetup(app);
+      });
       $$("#ftag .chip").forEach(c => c.onclick = () => { drillFilter.tag = c.dataset.v; renderDrillSetup(app); });
     }
     $$("#fcount .chip").forEach(c => c.onclick = () => { drillFilter.count = Number(c.dataset.v); renderDrillSetup(app); });
     $$("#fmin .chip").forEach(c => c.onclick = () => { drillFilter.minutes = Number(c.dataset.v); renderDrillSetup(app); });
+    const ci = $("#fminCustom");
+    if (ci) ci.onchange = () => {
+      let v = parseInt(ci.value, 10);
+      if (isNaN(v) || v <= 0) v = 0;
+      if (v > 240) v = 240;
+      drillFilter.minutes = v;
+      renderDrillSetup(app);
+    };
   }
 
   function startSession(qids, kind, minutes) {
@@ -778,7 +803,7 @@
   /* ---------- 字詞卡 ---------- */
   function cardPool() {
     let list = allWords();
-    if (cardFilter.text !== "all") list = list.filter(w => w.textId === cardFilter.text);
+    if (cardFilter.texts.length) list = list.filter(w => cardFilter.texts.indexOf(w.textId) >= 0);
     return list;
   }
   function buildCardQueue() {
@@ -803,9 +828,10 @@
         <div class="card mt16">
           <div class="card-h"><b>篇章</b><span>${pool.length} 張</span></div>
           <div class="chips" id="ctext">
-            <span class="chip ${cardFilter.text === "all" ? "on" : ""}" data-v="all">全部</span>
-            ${TEXTS.filter(t => t.done).map(t => `<span class="chip ${cardFilter.text === t.id ? "on" : ""}" data-v="${t.id}">${esc(t.short)}</span>`).join("")}
+            <span class="chip ${cardFilter.texts.length === 0 ? "on" : ""}" data-v="all">全部</span>
+            ${TEXTS.filter(t => t.done).map(t => `<span class="chip ${cardFilter.texts.indexOf(t.id) >= 0 ? "on" : ""}" data-v="${t.id}">${esc(t.short)}</span>`).join("")}
           </div>
+          <p class="small muted mt8">可選多篇；再按一次取消。</p>
           <div class="card-h mt16"><b>張數</b><span>到期 ${dueN} 張</span></div>
           <div class="chips" id="ccount">
             ${[10, 20, 50, 0].map(v => `<span class="chip ${cardFilter.count === v ? "on" : ""}" data-v="${v}">${v ? v + " 張" : "全部"}</span>`).join("")}
@@ -813,7 +839,15 @@
         </div>
         <button class="btn primary block" onclick="App.startCards()">開始（${cardFilter.count > 0 ? Math.min(cardFilter.count, pool.length) : pool.length} 張）</button>
         <p class="footer-note">忘記的卡片明日重出；記住的按 1・2・4・7・15 日遞進。</p>`;
-      $$("#ctext .chip").forEach(c => c.onclick = () => { cardFilter.text = c.dataset.v; renderCards(app); });
+      $$("#ctext .chip").forEach(c => c.onclick = () => {
+        const v = c.dataset.v;
+        if (v === "all") cardFilter.texts = [];
+        else {
+          const i = cardFilter.texts.indexOf(v);
+          if (i >= 0) cardFilter.texts.splice(i, 1); else cardFilter.texts.push(v);
+        }
+        renderCards(app);
+      });
       $$("#ccount .chip").forEach(c => c.onclick = () => { cardFilter.count = Number(c.dataset.v); renderCards(app); });
       return;
     }
@@ -1090,8 +1124,9 @@
     startText: id => startSession(questionsFor(id).map(q => q.id), "text"),
     startList: () => {
       const y = location.hash.includes("y=2025");
+      const sel = drillFilter.texts;
       let list = y ? pool().filter(q => q.year === 2025) : pool().filter(q => {
-        if (drillFilter.text !== "all" && q.text !== drillFilter.text) return false;
+        if (sel.length && (!q.text || sel.indexOf(q.text) < 0)) return false;
         if (drillFilter.tag !== "all" && q.tag !== drillFilter.tag) return false;
         return true;
       });

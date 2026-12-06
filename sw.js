@@ -1,6 +1,6 @@
 /* 十二篇範文 — service worker
    網絡優先：確保更新即時可見；離線時回退快取。 */
-const CACHE = "dse12-v10";
+const CACHE = "dse12-v11";
 const SHELL = [
   "./",
   "./index.html",
