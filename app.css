@@ -372,8 +372,8 @@ nav.tabs a.on .g { transform: translateY(-2px) scale(1.12); }
 
 /* ---------- 字詞卡：整句 + 標示 ---------- */
 .flash .cq {
-  font-size: 17px; line-height: 2.05; text-align: left; letter-spacing: .01em;
-  width: 100%; max-width: 100%;
+  font-size: 17px; line-height: 2.05; text-align: center; letter-spacing: .01em;
+  width: 100%; max-width: 100%; margin: 0 auto;
 }
 .flash .from { margin-top: 12px; text-align: center; }
 .wmark {
