@@ -13,6 +13,56 @@
   const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
   const round1 = n => Math.round(n * 2) / 2;
 
+
+  /* ---------- 由篇章自動生成「逐句語譯」練習 ---------- */
+  (function buildTranslationBank() {
+    if (window.__trBank) return;
+    window.__trBank = true;
+    function cleanGloss(g) {
+      return String(g)
+        .replace(/（[^）]*）/g, "").replace(/\([^)]*\)/g, "")
+        .replace(/……/g, "")
+        .split(/[、，,；;／\/]/)
+        .map(x => x.trim())
+        .filter(x => x.length >= 2 && x.length <= 6);
+    }
+    const out = [];
+    TEXTS.filter(t => t.done).forEach(t => {
+      t.sentences.forEach(s => {
+        const keys = [];
+        (s.w || []).forEach(w => cleanGloss(w.g).forEach(k => { if (keys.indexOf(k) < 0) keys.push(k); }));
+        if (keys.length < 2) return;
+        out.push({
+          id: "tr-" + s.id, text: t.id, type: "fill", marks: 3, tag: "句譯", gen: true,
+          stem: "試語譯以下句子。",
+          parts: [{
+            label: "整句", ctx: s.zh, quote: "全句", src: t.short,
+            ans: s.tr, keys: keys.slice(0, 5), need: 3
+          }]
+        });
+      });
+    });
+    QUESTIONS.push.apply(QUESTIONS, out);
+  })();
+
+
+  /* ---------- 補充參考答案（示範作答） ---------- */
+  (function addSamples() {
+    const S = {
+      "ly-s1": "君子以莊重自持，才有威嚴；有威嚴，所學才能牢固。所以修身與為學相輔相成，君子須內外並修。",
+      "ly-s2": "養是供養父母的口體，犬馬同樣有人飼養；敬是發自內心的敬重，是人和禽獸之別。若只有供養而無敬，便與養犬馬無異，所以敬是孝的根本。",
+      "ly-s3": "孔子說「無求生以害仁，有殺身以成仁」，孟子說「二者不可得兼，舍生而取義」。兩者都以仁義高於生命，在不可兼得時寧捨生命。",
+      "sj-s1": "先寫竹喧、蓮動，再見浣女、漁舟，由聲及人，層次分明；聲音與動態並寫，畫面有聲；構成恬靜而有生氣的農家晚景。",
+      "sj-s2": "「王孫自可留」反用《楚辭・招隱士》「山中兮不可以久留」之意。山中雨後明淨、生活恬淡，值得久居，寄託厭棄官場、決意歸隱之志。",
+      "sj-s3": "王維寫山居清幽自適，寄託主動歸隱之志；柳宗元被貶永州，藉登西山寫「心凝形釋」的精神解脫。一主動、一被動，但都以景寫心。",
+      "lg-s1": "先人「暴霜露，斬荊棘」才得尺寸之地，子孫卻「舉以予人，如棄草芥」。以創業之難對比割地之易，突顯割地不智，並令讀者感到有負先人。",
+      "lg-s2": "借六國賂秦而亡的史事，諷諭北宋以歲幣求和、一味退讓的國策，警告為國者勿為積威所劫，否則又在六國之下。",
+      "lg-s3": "總結全文，由論史轉向當世；直呼「為國者」，語氣由分析轉為感嘆與警告；點明借古諷今的寫作目的，收筆有力。",
+      "lg-s4": "開門見山提出「弊在賂秦」的中心論點；以否定「兵不利、戰不善」排除常說，突出賂秦；下文分論齊燕趙及抱薪救火之喻均由此展開，使全文有主線、結構嚴密。"
+    };
+    QUESTIONS.forEach(q => { if (!q.sample && S[q.id]) q.sample = S[q.id]; });
+  })();
+
   /* ---------- 狀態 ---------- */
   let state = load();
   let session = null;
@@ -153,8 +203,8 @@
       let sc = 0;
       if (p.keys.length <= 2) sc = hits ? pm : 0;
       else {
-        const r = hits / p.keys.length;
-        sc = r >= 0.75 ? pm : r >= 0.5 ? round1(pm * 0.66) : r >= 0.3 ? round1(pm * 0.33) : 0;
+        const need = p.need || Math.max(2, Math.ceil(p.keys.length * 0.6));
+        sc = hits >= need ? pm : hits >= need - 1 ? round1(pm * 0.66) : hits >= 1 ? round1(pm * 0.33) : 0;
       }
       got += sc;
       return { p, hit: sc >= pm, sc, hits, v };
@@ -549,7 +599,6 @@
     const q = curQ();
     if (q._done) return;
     const vals = q.parts.map((p, i) => ($("#f" + i) || {}).value || "");
-    if (vals.every(v => !norm(v))) return;
     q._done = true;
     const r = gradeFill(q, vals);
     q.parts.forEach((p, i) => {
@@ -559,7 +608,7 @@
         + '　參考：' + esc(p.ans) + (p.stat ? '　<span class="muted">（' + p.stat + "%）</span>" : "")
         + (p.trap ? '<div class="small muted mt8">' + esc(p.trap) + "</div>" : "");
     });
-    $("#fillres").innerHTML = resultHead(r.got, q.marks, "逐項對照");
+    $("#fillres").innerHTML = resultHead(r.got, q.marks, vals.every(v => !norm(v)) ? "未作答，以下是參考語譯" : "逐項對照");
     record(q, r.got);
     session.results[q.id] = r.got;
     foot("下一題");
@@ -568,10 +617,10 @@
     const q = curQ();
     if (q._done) return;
     const text = ($("#ans") || {}).value || "";
-    if (norm(text).length < 6) { $("#shortres").innerHTML = '<div class="why">先寫幾句再批改。</div>'; return; }
+    const blank = norm(text).length < 2;
     q._done = true;
     const r = gradeShort(q, text);
-    let html = resultHead(r.got, q.marks, "已逐點對照你的答案");
+    let html = resultHead(r.got, q.marks, blank ? "你未作答，下面是完整答案與得分點" : "已逐點對照你的答案");
     html += '<div class="mt12">' + r.pts.map(x => `
       <div class="pt ${x.hit ? "hit" : "miss"}">
         <div class="ic">${x.hit ? "○" : "✗"}</div>
@@ -580,7 +629,7 @@
       </div>`).join("") + "</div>";
     if (q.framework) html += '<div class="frame"><h4>答題框架</h4>' + esc(q.framework) + "</div>";
     if (q.trap) html += '<div class="trap"><h4>已知失分位</h4><p>' + esc(q.trap) + "</p></div>";
-    if (q.sample) html += '<details class="sample"><summary>看評卷參考示例</summary><div class="in">' + esc(q.sample) + "</div></details>";
+    if (q.sample) html += '<details class="sample" ' + (blank ? "open" : "") + '><summary>看評卷參考示例</summary><div class="in">' + esc(q.sample) + "</div></details>";
     $("#shortres").innerHTML = html;
     record(q, r.got);
     session.results[q.id] = r.got;
