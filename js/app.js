@@ -19,6 +19,7 @@
   let drillFilter = { text: "all", tag: "all" };
   let cardQueue = [];
   let cardIdx = 0;
+  let cardOpen = false;
 
   function load() {
     try {
@@ -648,22 +649,21 @@
     const st = wordState(w.key);
     app.innerHTML = `
       <div class="qmeta"><span>字詞卡 ${cardIdx + 1} / ${cardQueue.length}</span><span class="mk">第 ${st.box} 級</span></div>
-      <div class="flash ${w._open ? "open" : ""}" onclick="App.flip()">
+      <div class="flash ${cardOpen ? "open" : ""}" onclick="App.flip()">
         <div class="w">${esc(w.w)}</div>
         <div class="from">${esc(w.text)}</div>
         <div class="g">${esc(w.g)}</div>
         <div class="ctx">${esc(w.ctx)}</div>
         <div class="hint">點一下看解釋</div>
       </div>
-      ${w._open ? `<div class="mt16" style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+      ${cardOpen ? `<div class="mt16" style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
         <button class="btn" onclick="App.cardAnswer(false)">忘記了</button>
         <button class="btn primary" onclick="App.cardAnswer(true)">記得住</button>
       </div>` : '<p class="small muted mt12 center">先在心裡說出意思，再翻卡。</p>'}
       <p class="footer-note">忘記的卡片明日重出；記住的按 1・2・4・7・15 日遞進。</p>`;
   }
   function flip() {
-    const w = allWords().find(x => x.key === cardQueue[cardIdx]);
-    if (w) w._open = !w._open;
+    cardOpen = !cardOpen;
     renderCards($("#app"));
   }
   function cardAnswer(ok) {
@@ -675,7 +675,7 @@
     else { st.box = 0; }
     st.due = Date.now() + BOX_DAYS[st.box] * DAY;
     save();
-    w._open = false;
+    cardOpen = false;
     cardIdx++;
     if (cardIdx >= cardQueue.length) {
       cardQueue = []; cardIdx = 0;
@@ -809,13 +809,14 @@
 
   /* ---------- 按壓水波 ---------- */
   document.addEventListener("pointerdown", function (e) {
-    const t = e.target.closest(".btn, .chip, .opt, .word, nav.tabs a, .textrow");
+    const t = e.target.closest(".btn, .chip, .opt, .word, .textrow");
     if (!t) return;
     const r = t.getBoundingClientRect();
     if (!r.width) return;
     const size = Math.max(r.width, r.height) * 1.6;
-    const sp = document.createElement("span");
+    const sp = document.createElement("i");
     sp.className = "m-ripple";
+    sp.style.pointerEvents = "none";
     sp.style.width = sp.style.height = size + "px";
     sp.style.left = (e.clientX - r.left - size / 2) + "px";
     sp.style.top = (e.clientY - r.top - size / 2) + "px";
