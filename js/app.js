@@ -347,7 +347,7 @@
         <div class="card">
           <div class="card-h"><b>手機 App</b><span>Android</span></div>
           <p class="small muted">安裝後全螢幕使用、可離線。iPhone 或 iPad 用 Safari 的「加到主畫面」即可。</p>
-          <div class="mt12"><a class="btn sm primary" href="shier-pian.apk" download>下載 APK（1.1.0）</a></div>
+          <div class="mt12"><a class="btn sm primary" href="shier-pian.apk" download>下載 APK（1.2.0）</a></div>
         </div>`;
       return;
     }
@@ -411,7 +411,7 @@
         <div class="card-h"><b>手機 App</b><span>Android</span></div>
         <p class="small muted">安裝後全螢幕使用、可離線。iPhone 或 iPad 請用 Safari 的「加到主畫面」，一樣可以全螢幕。</p>
         <div class="mt12" style="display:flex;gap:8px;flex-wrap:wrap">
-          <a class="btn sm primary" href="shier-pian.apk" download>下載 APK（1.1.0）</a>
+          <a class="btn sm primary" href="shier-pian.apk" download>下載 APK（1.2.0）</a>
         </div>
       </div>`;
   }
@@ -920,6 +920,11 @@
         <p class="small muted">看「學習路線」，了解為甚麼要這樣分配時間，以及 4 到 5 的分數差距在哪裡。</p>
         <div class="mt12"><a class="btn sm primary" href="#/method">看學習路線 →</a></div>
       </div>
+      <div class="card flat">
+        <div class="card-h"><b>版本</b><span>${androidVer() ? esc(androidVer().name) : "網頁版"}</span></div>
+        <p class="small muted">App 啟動時會自動檢查更新；有新版本會在這裡提示，可直接在 App 內下載安裝。</p>
+        <div class="mt12"><button class="btn sm" onclick="App.checkUpdate(true)">檢查更新</button></div>
+      </div>
       <p class="footer-note">進度只存在此裝置。可在瀏覽器設定中清除。</p>`;
   }
   function short(s, n) { return s.length > n ? s.slice(0, n) + "……" : s; }
@@ -1022,6 +1027,54 @@
     setTimeout(() => el.remove(), 1220);
   }
 
+
+  /* ---------- App 更新檢查 ---------- */
+  function androidVer() {
+    try {
+      if (window.AndroidApp && AndroidApp.versionCode) {
+        return { code: AndroidApp.versionCode(), name: AndroidApp.versionName() };
+      }
+    } catch (e) {}
+    return null;
+  }
+  function modal(html) {
+    const d = document.createElement("div");
+    d.className = "modal-mask";
+    d.innerHTML = '<div class="modal">' + html + "</div>";
+    d.addEventListener("click", e => { if (e.target === d) d.remove(); });
+    document.body.appendChild(d);
+    return d;
+  }
+  async function checkUpdate(manual) {
+    const av = androidVer();
+    if (!av) {
+      if (manual) alert("網頁版會自動更新，不需手動下載");
+      return;
+    }
+    try {
+      const res = await fetch("version.json?t=" + Date.now(), { cache: "no-store" });
+      const v = await res.json();
+      if (v.versionCode > av.code) {
+        const el = modal(
+          '<h3>有新版本 ' + esc(v.versionName) + "</h3>" +
+          '<p class="small muted">你現在是 ' + esc(av.name) + "，更新後資料不受影響。</p>" +
+          '<div class="frame mt12">' + esc(v.notes || "功能與題庫更新") + "</div>" +
+          '<div class="mt16"><button class="btn primary block" id="doUpd">立即下載並安裝</button></div>' +
+          '<div class="mt8"><button class="btn block" id="laterUpd">稍後</button></div>'
+        );
+        el.querySelector("#doUpd").onclick = () => {
+          el.remove();
+          try { AndroidApp.installUpdate(v.apk); } catch (e) { location.href = v.apk; }
+        };
+        el.querySelector("#laterUpd").onclick = () => el.remove();
+      } else if (manual) {
+        alert("已是最新版本（" + av.name + "）");
+      }
+    } catch (e) {
+      if (manual) alert("檢查更新失敗，請稍後再試");
+    }
+  }
+
   /* ---------- 對外介面 ---------- */
   window.App = {
     goto: go,
@@ -1059,6 +1112,7 @@
       list.forEach(x => x.classList.toggle("open", !open));
     },
     reset: () => { localStorage.removeItem(KEY); location.reload(); },
+    checkUpdate: (m) => checkUpdate(!!m),
     toggleTheme: () => {
       const cur = document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light";
       const next = cur === "dark" ? "light" : "dark";
@@ -1075,6 +1129,7 @@
   /* ---------- 啟動 ---------- */
   window.addEventListener("hashchange", route);
   route();
+  setTimeout(function () { if (androidVer()) checkUpdate(false); }, 1800);
   notifyAndroid(document.documentElement.getAttribute("data-theme"));
 
   if ("serviceWorker" in navigator) {
