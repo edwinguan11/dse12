@@ -179,7 +179,7 @@
     $$("nav.tabs a").forEach(a => a.classList.toggle("on", a.dataset.tab === page || (page === "text" && a.dataset.tab === "texts") || (page === "method" && a.dataset.tab === "progress")));
     const app = $("#app");
     window.scrollTo(0, 0);
-    if (page === "play") { renderPlay(app); topstat(); return; }
+    if (page === "play") { renderPlay(app); enter(app); topstat(); return; }
     if (page === "q" && parts[1]) { startSession([parts[1]], "drill"); return; }
     if (page === "home") renderHome(app);
     else if (page === "texts") renderTexts(app);
@@ -189,7 +189,22 @@
     else if (page === "progress") renderProgress(app);
     else if (page === "method") renderMethod(app);
     else app.innerHTML = '<div class="empty">找不到頁面。<br><a href="#/home">返回今日</a></div>';
+    enter(app);
     topstat();
+  }
+
+  /* ---------- 進場動效 ---------- */
+  function enter(el) {
+    if (!el) return;
+    const kids = Array.from(el.children);
+    kids.slice(0, 10).forEach((c, i) => c.style.setProperty("--i", i));
+    el.classList.remove("enter");
+    void el.offsetWidth;
+    el.classList.add("enter");
+  }
+  function haptic(ms) { try { if (navigator.vibrate) navigator.vibrate(ms || 8); } catch (e) {} }
+  function notifyAndroid(theme) {
+    try { if (window.AndroidApp && AndroidApp.setTheme) AndroidApp.setTheme(theme); } catch (e) {}
   }
   function topstat() {
     const o = overall();
@@ -274,6 +289,14 @@
         <div class="card-h"><b>2025 年真題</b><span>10 題</span></div>
         <p class="small muted">2025 年甲部考《論仁、論孝、論君子》《山居秋暝》《六國論》，全部已收入題庫，附考評報告的平均得分與常見失分。</p>
         <div class="mt12"><a class="btn sm" href="#/drill?y=2025">做 2025 真題 →</a></div>
+      </div>
+
+      <div class="card">
+        <div class="card-h"><b>手機 App</b><span>Android</span></div>
+        <p class="small muted">安裝後全螢幕使用、可離線。iPhone 或 iPad 請用 Safari 的「加到主畫面」，一樣可以全螢幕。</p>
+        <div class="mt12" style="display:flex;gap:8px;flex-wrap:wrap">
+          <a class="btn sm primary" href="十二篇.apk" download>下載 APK（1.0.0）</a>
+        </div>
       </div>`;
   }
   function dayGreeting() {
@@ -555,6 +578,8 @@
     $("#shortres").innerHTML = html;
     record(q, r.got);
     session.results[q.id] = r.got;
+    haptic(10);
+    if (r.got >= q.marks && q.marks >= 2) success("滿分 " + trim(r.got) + " / " + q.marks);
     foot("下一題");
   }
   function resultHead(got, marks, note) {
@@ -777,6 +802,33 @@
       <p class="footer-note">方法依據：歷年考評局教師會議簡報的題目得分率與考生表現分析。</p>`;
   }
 
+  /* ---------- 按壓水波 ---------- */
+  document.addEventListener("pointerdown", function (e) {
+    const t = e.target.closest(".btn, .chip, .opt, .word, nav.tabs a, .textrow");
+    if (!t) return;
+    const r = t.getBoundingClientRect();
+    if (!r.width) return;
+    const size = Math.max(r.width, r.height) * 1.6;
+    const sp = document.createElement("span");
+    sp.className = "m-ripple";
+    sp.style.width = sp.style.height = size + "px";
+    sp.style.left = (e.clientX - r.left - size / 2) + "px";
+    sp.style.top = (e.clientY - r.top - size / 2) + "px";
+    t.appendChild(sp);
+    setTimeout(() => sp.remove(), 560);
+  }, { passive: true });
+
+  /* ---------- 滿分回饋 ---------- */
+  function success(label) {
+    const el = document.createElement("div");
+    el.className = "m-success";
+    el.innerHTML = '<svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="22"/><path d="M15.5 26.5l7.2 7.2L37 18.5"/></svg><b>' + (label || "滿分") + "</b>";
+    document.body.appendChild(el);
+    haptic([10, 40, 18]);
+    setTimeout(() => el.classList.add("out"), 860);
+    setTimeout(() => el.remove(), 1220);
+  }
+
   /* ---------- 對外介面 ---------- */
   window.App = {
     goto: go,
@@ -815,6 +867,7 @@
       const next = cur === "dark" ? "light" : "dark";
       document.documentElement.setAttribute("data-theme", next);
       localStorage.setItem("dse12_theme", next);
+      notifyAndroid(next);
       const m = document.querySelector('meta[name="theme-color"]');
       if (m) m.setAttribute("content", next === "dark" ? "#0B0F17" : "#F7F8FA");
     }
@@ -825,6 +878,7 @@
   /* ---------- 啟動 ---------- */
   window.addEventListener("hashchange", route);
   route();
+  notifyAndroid(document.documentElement.getAttribute("data-theme"));
 
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));

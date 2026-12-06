@@ -259,3 +259,79 @@ nav.tabs a.on .g{color:var(--accent);opacity:1}
 .progress-head .seal{width:58px;height:58px}
 .progress-head .seal b{font-size:19px}
 @media (min-width:900px){ main{padding-top:28px} h1{font-size:26px} }
+
+/* ============================================================
+   動效層 — 進場、按壓、翻卡、滿分回饋
+   ============================================================ */
+:root {
+  --ease: cubic-bezier(.22, 1, .28, 1);
+  --ease-out: cubic-bezier(.2, .8, .3, 1);
+  --dur: .28s;
+}
+#app.enter > * { animation: riseIn .34s var(--ease) both; animation-delay: calc(var(--i, 0) * 40ms); }
+@keyframes riseIn { from { opacity: 0; transform: translate3d(0, 10px, 0); } to { opacity: 1; transform: none; } }
+
+/* 按壓水波 */
+.btn, .chip, .opt, .sent .zh, .word, nav.tabs a, .textrow, .flash { position: relative; overflow: hidden; }
+.m-ripple {
+  position: absolute; border-radius: 50%; pointer-events: none; z-index: 0;
+  background: radial-gradient(circle, rgba(37,99,235,.22) 0%, rgba(37,99,235,0) 68%);
+  transform: scale(0); animation: ripple .55s var(--ease-out) forwards;
+}
+.btn.primary .m-ripple { background: radial-gradient(circle, rgba(255,255,255,.45) 0%, rgba(255,255,255,0) 66%); }
+[data-theme="dark"] .m-ripple { background: radial-gradient(circle, rgba(91,141,239,.35) 0%, rgba(91,141,239,0) 68%); }
+@keyframes ripple { to { transform: scale(1); opacity: 0; } }
+.btn > *, .chip > * { position: relative; z-index: 1; }
+
+/* 按鈕回彈 */
+.btn, .chip, .opt, nav.tabs a { transition: transform .16s var(--ease-out), background-color .16s linear, border-color .16s linear, color .16s linear; }
+.btn:active, .chip:active, .opt:active { transform: scale(.97); }
+
+/* 底部導覽 */
+nav.tabs a .g { transition: transform var(--dur) var(--ease); }
+nav.tabs a.on .g { transform: translateY(-2px) scale(1.12); }
+
+/* 語譯展開 */
+.sent .tr { display: block; overflow: hidden; max-height: 0; opacity: 0; margin-top: 0; padding-top: 0; padding-bottom: 0;
+  transition: max-height .35s var(--ease), opacity .25s ease, padding .3s var(--ease); }
+.sent.open .tr { max-height: 420px; opacity: 1; margin-top: 10px; padding-top: 11px; padding-bottom: 11px; }
+
+/* 字詞卡翻面 */
+.flash .w { transition: transform .3s var(--ease); }
+.flash.open .w { transform: scale(.86); opacity: .55; }
+.flash .g { display: block; max-height: 0; opacity: 0; margin-top: 0; overflow: hidden; transform: translateY(6px);
+  transition: max-height .32s var(--ease), opacity .25s ease, transform .32s var(--ease); }
+.flash.open .g { max-height: 120px; opacity: 1; margin-top: 16px; transform: none; }
+
+/* 分數印章 */
+.seal { animation: sealIn .45s var(--ease) both; }
+@keyframes sealIn { 0% { transform: scale(.6) rotate(-14deg); opacity: 0; } 60% { transform: scale(1.06) rotate(-4deg); } 100% { transform: scale(1) rotate(-6deg); } }
+.progress-head .seal { animation: none; }
+
+/* 得分點逐點出現 */
+#shortres .pt, #fillres .pt { animation: riseIn .3s var(--ease) both; }
+#shortres .pt:nth-child(2) { animation-delay: .05s; }
+#shortres .pt:nth-child(3) { animation-delay: .1s; }
+#shortres .pt:nth-child(4) { animation-delay: .15s; }
+
+/* 滿分回饋 */
+.m-success { position: fixed; inset: 0; z-index: 90; display: flex; flex-direction: column; align-items: center;
+  justify-content: center; gap: 12px; pointer-events: none;
+  background: color-mix(in srgb, var(--bg) 55%, transparent); backdrop-filter: blur(6px);
+  animation: fadeIn .18s ease both; }
+.m-success.out { animation: fadeOut .3s ease both; }
+.m-success svg { width: 88px; height: 88px; overflow: visible; }
+.m-success circle { fill: none; stroke: var(--ok); stroke-width: 3; stroke-linecap: round;
+  stroke-dasharray: 140; stroke-dashoffset: 140; animation: drawRing .42s var(--ease) forwards; }
+.m-success path { fill: none; stroke: var(--ok); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round;
+  stroke-dasharray: 42; stroke-dashoffset: 42; animation: drawCheck .3s .2s var(--ease) forwards; }
+.m-success b { font-size: 15px; color: var(--ink); letter-spacing: .04em; animation: riseIn .3s .16s var(--ease) both; }
+@keyframes drawRing { to { stroke-dashoffset: 0; } }
+@keyframes drawCheck { to { stroke-dashoffset: 0; } }
+@keyframes fadeIn { from { opacity: 0; } }
+@keyframes fadeOut { to { opacity: 0; } }
+[data-theme="dark"] .m-success { background: rgba(11,15,23,.65); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+}
