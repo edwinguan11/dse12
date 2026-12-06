@@ -339,12 +339,8 @@ nav.tabs a.on .g { transform: translateY(-2px) scale(1.12); }
 }
 
 /* ---------- 「下一題」固定在導覽列上方，避免被遮住 ---------- */
-#qfoot {
-  position: sticky; z-index: 6;
-  bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 6px);
-  margin-top: 14px; padding: 10px 0 4px;
-  background: linear-gradient(to top, var(--bg) 62%, transparent);
-}
+#qfoot { margin-top: 14px; }
+#qfoot:empty { display: none; }
 #qfoot button { scroll-margin-bottom: 130px; }
 
 /* ---------- iPad / 平板：左側導覽 ---------- */

@@ -292,9 +292,9 @@
       </div>
 
       <div class="card flat">
-        <div class="card-h"><b>2025 年真題</b><span>10 題</span></div>
+        <div class="card-h"><b>2025 年真題</b><span>8 題</span></div>
         <p class="small muted">2025 年甲部考《論仁、論孝、論君子》《山居秋暝》《六國論》，全部已收入題庫，附考評報告的平均得分與常見失分。</p>
-        <div class="mt12"><a class="btn sm" href="#/drill?y=2025">做 2025 真題 →</a></div>
+        <div class="mt12"><a class="btn sm" href="#/drill?y=2025">做 2025 真題（8 題）→</a></div>
       </div>
 
       <div class="card">
