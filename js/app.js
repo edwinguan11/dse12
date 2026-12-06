@@ -63,6 +63,41 @@
     QUESTIONS.forEach(q => { if (!q.sample && S[q.id]) q.sample = S[q.id]; });
   })();
 
+
+  /* ---------- 由字詞自動生成「詞解」題 ---------- */
+  (function buildWordBank() {
+    if (window.__wBank) return;
+    window.__wBank = true;
+    function glossKeys(g) {
+      const out = [];
+      String(g).replace(/（[^）]*）/g, "").replace(/\([^)]*\)/g, "")
+        .split(/[、，,；;／\/]/).forEach(x => {
+          let k = x.trim().replace(/……/g, "").replace(/^以/, "").replace(/為安$/, "安");
+          if (k.length >= 1 && k.length <= 8) out.push(k);
+        });
+      return out;
+    }
+    const seen = {};
+    let n = 0;
+    TEXTS.filter(t => t.done).forEach(t => {
+      t.sentences.forEach(s => {
+        (s.w || []).forEach(w => {
+          const key = t.id + ":" + w.w;
+          if (seen[key]) return;
+          seen[key] = 1;
+          const keys = glossKeys(w.g);
+          if (!keys.length) return;
+          n++;
+          QUESTIONS.push({
+            id: "wd-" + t.id + "-" + n, text: t.id, type: "fill", marks: 1, tag: "字詞", gen: true,
+            stem: "句中「" + w.w + "」是甚麼意思？",
+            parts: [{ label: "詞解", ctx: s.zh, quote: w.w, src: t.short, ans: String(w.g), keys: keys, loose: true }]
+          });
+        });
+      });
+    });
+  })();
+
   /* ---------- 狀態 ---------- */
   let state = load();
   let session = null;
@@ -174,6 +209,24 @@
     return { due, weakTags, recIds, wrong, ts };
   }
 
+
+  /* ---------- 在句中標出要考的字詞 ---------- */
+  function markWord(zh, word) {
+    const t = String(zh || "");
+    const w = String(word || "");
+    if (!w || w === "全句") return esc(t);
+    const i = t.indexOf(w);
+    if (i < 0) return esc(t);
+    return esc(t.slice(0, i)) + '<mark class="wmark">' + esc(w) + '</mark>' + esc(t.slice(i + w.length));
+  }
+  function quoteBlock(p) {
+    const q = p.quote || "";
+    if (!p.ctx) return q && q !== "全句" ? '<div class="qextra"><b>' + esc(q) + "</b></div>" : "";
+    if (!q || q === "全句") return '<div class="qextra">' + esc(p.ctx) + "</div>";
+    if (p.ctx.indexOf(q) >= 0) return '<div class="qextra">' + markWord(p.ctx, q) + "</div>";
+    return '<div class="qextra"><b>' + esc(q) + '</b><div class="small muted mt8">' + esc(p.ctx) + "</div></div>";
+  }
+
   /* ---------- 批改 ---------- */
   function markKeys(text, keys) {
     const t = norm(text);
@@ -201,7 +254,11 @@
       const v = vals[i] || "";
       const hits = markKeys(v, p.keys);
       let sc = 0;
-      if (p.keys.length <= 2) sc = hits ? pm : 0;
+      if (p.loose) {
+        const u = norm(v), g2 = norm(p.ans);
+        const ok2 = u.length > 0 && (p.keys.map(norm).some(k => k && (u.includes(k) || (k.length >= 2 && k.includes(u)))) || (g2 && (u.includes(g2) || g2.includes(u))));
+        sc = ok2 ? pm : 0;
+      } else if (p.keys.length <= 2) sc = hits ? pm : 0;
       else {
         const need = p.need || Math.max(2, Math.ceil(p.keys.length * 0.6));
         sc = hits >= need ? pm : hits >= need - 1 ? round1(pm * 0.66) : hits >= 1 ? round1(pm * 0.33) : 0;
@@ -486,7 +543,8 @@
       <div class="card">
         <div class="card-h"><b>可做題目</b><span>${list.length} 題</span></div>
         <p class="small muted">選擇題與判斷題即時對答案，並解釋每個選項為甚麼錯；問答題按得分點逐點對照。</p>
-        <div class="mt16"><button class="btn primary block" ${list.length ? "" : "disabled"} onclick="App.startList()">開始（${list.length} 題）</button></div>
+        <div class="mt16"><button class="btn primary block" ${list.length ? "" : "disabled"} onclick="App.startList()">開始（${Math.min(20, list.length)} 題）</button></div>
+        ${list.length > 20 ? '<p class="small muted mt8">每次隨機抽 20 題，做完可以再開新一輪（此組合共 ' + list.length + ' 題）。</p>' : ''}
       </div>
 
       <div class="card flat">
@@ -544,7 +602,7 @@
       return (q.parts || []).map((p, i) => `
         <div class="mt12">
           <div class="small muted">${esc(p.label)}　${p.ctx ? esc(p.ctx) : ""} ${p.src ? '<span style="opacity:.7">' + esc(p.src) + "</span>" : ""}</div>
-          ${p.quote ? '<div class="qextra" style="margin:6px 0"><b style="font-family:var(--serif)">' + esc(p.quote) + "</b></div>" : ""}
+          ${quoteBlock(p)}
           <input class="fill" id="f${i}" placeholder="你的答案">
           <div class="small muted mt8" id="fr${i}"></div>
         </div>`).join("") + '<div class="mt16"><button class="btn primary" onclick="App.submitFill()">批改</button></div><div id="fillres"></div>';
@@ -699,11 +757,10 @@
     app.innerHTML = `
       <div class="qmeta"><span>字詞卡 ${cardIdx + 1} / ${cardQueue.length}</span><span class="mk">第 ${st.box} 級</span></div>
       <div class="flash ${cardOpen ? "open" : ""}" onclick="App.flip()">
-        <div class="w">${esc(w.w)}</div>
-        <div class="from">${esc(w.text)}</div>
+        <div class="cq">${markWord(w.ctx, w.w)}</div>
+        <div class="from">${esc(w.text)}・句中「${esc(w.w)}」是甚麼意思？</div>
         <div class="g">${esc(w.g)}</div>
-        <div class="ctx">${esc(w.ctx)}</div>
-        <div class="hint">點一下看解釋</div>
+        <div class="hint">先自己答，再點一下看解釋</div>
       </div>
       ${cardOpen ? `<div class="mt16" style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
         <button class="btn" onclick="App.cardAnswer(false)">忘記了</button>
@@ -904,7 +961,9 @@
         if (drillFilter.tag !== "all" && q.tag !== drillFilter.tag) return false;
         return true;
       });
-      startSession(shuffle(list.map(q => q.id)), "drill");
+      let ids = shuffle(list.map(q => q.id));
+      if (ids.length > 20) ids = ids.slice(0, 20);
+      startSession(ids, "drill");
     },
     answerMC, answerTF, submitFill, submitShort, next,
     redo: id => startSession([id], "drill"),

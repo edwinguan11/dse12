@@ -369,3 +369,16 @@ nav.tabs a.on .g { transform: translateY(-2px) scale(1.12); }
   main { max-width: 960px; }
   #app { display: block; }
 }
+
+/* ---------- 字詞卡：整句 + 標示 ---------- */
+.flash .cq {
+  font-size: 17px; line-height: 2.05; text-align: left; letter-spacing: .01em;
+  width: 100%; max-width: 100%;
+}
+.flash .from { margin-top: 12px; text-align: center; }
+.wmark {
+  background: var(--accent-soft); color: var(--accent); font-weight: 600;
+  padding: 0 3px; border-radius: 4px; border-bottom: 2px solid var(--accent);
+  font-style: normal;
+}
+[data-theme="dark"] .wmark { background: #16233A; }

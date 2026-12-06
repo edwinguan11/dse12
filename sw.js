@@ -1,12 +1,16 @@
 /* 十二篇範文 — service worker
    網絡優先：確保更新即時可見；離線時回退快取。 */
-const CACHE = "dse12-v7";
+const CACHE = "dse12-v8";
 const SHELL = [
   "./",
   "./index.html",
   "./app.css",
   "./js/data-texts.js",
+  "./js/data-texts2.js",
+  "./js/data-texts3.js",
+  "./js/data-texts4.js",
   "./js/data-questions.js",
+  "./js/data-questions2.js",
   "./js/app.js",
   "./manifest.json",
   "./icons/icon-192.png",
