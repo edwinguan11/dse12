@@ -1,0 +1,16 @@
+{
+  "name": "十二篇範文・DSE 中文溫習",
+  "short_name": "十二篇",
+  "description": "DSE 中文卷一甲部：逐句語譯、得分點批改、弱點分析。",
+  "lang": "zh-Hant",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F6F1E5",
+  "theme_color": "#F6F1E5",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
