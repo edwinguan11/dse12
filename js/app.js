@@ -176,7 +176,7 @@
   function route() {
     const h = location.hash.replace(/^#\/?/, "") || "home";
     const parts = h.split("/");
-    const page = parts[0] || "home";
+    const page = (parts[0] || "home").split("?")[0];
     $$("nav.tabs a").forEach(a => a.classList.toggle("on", a.dataset.tab === page || (page === "text" && a.dataset.tab === "texts") || (page === "method" && a.dataset.tab === "progress")));
     const app = $("#app");
     window.scrollTo(0, 0);
