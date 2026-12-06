@@ -957,7 +957,10 @@
       <div class="card flat">
         <div class="card-h"><b>版本</b><span>${androidVer() ? esc(androidVer().name) : "網頁版"}</span></div>
         <p class="small muted">App 啟動時會自動檢查更新；有新版本會在這裡提示，可直接在 App 內下載安裝。</p>
-        <div class="mt12"><button class="btn sm" onclick="App.checkUpdate(true)">檢查更新</button></div>
+        <div class="mt12" style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn sm" onclick="App.checkUpdate(true)">檢查更新</button>
+          <button class="btn sm" onclick="App.hardReload()">強制重新載入</button>
+        </div>
       </div>
       <p class="footer-note">進度只存在此裝置。可在瀏覽器設定中清除。</p>`;
   }
@@ -1148,6 +1151,7 @@
     },
     reset: () => { localStorage.removeItem(KEY); location.reload(); },
     checkUpdate: (m) => checkUpdate(!!m),
+    hardReload: () => { location.href = location.pathname + "?r=" + Date.now(); },
     toggleTheme: () => {
       const cur = document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light";
       const next = cur === "dark" ? "light" : "dark";
