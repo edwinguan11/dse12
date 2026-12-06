@@ -101,7 +101,9 @@
   /* ---------- 狀態 ---------- */
   let state = load();
   let session = null;
-  let drillFilter = { text: "all", tag: "all" };
+  let drillFilter = { text: "all", tag: "all", count: 20, minutes: 0 };
+  let cardFilter = { text: "all", count: 20 };
+  let tick = null;
   let cardQueue = [];
   let cardIdx = 0;
   let cardOpen = false;
@@ -281,6 +283,7 @@
     location.hash = hash;
   }
   function route() {
+    if (!location.hash.includes("/play")) stopTimer();
     const h = location.hash.replace(/^#\/?/, "") || "home";
     const parts = h.split("/");
     const page = (parts[0] || "home").split("?")[0];
@@ -344,7 +347,7 @@
         <div class="card">
           <div class="card-h"><b>手機 App</b><span>Android</span></div>
           <p class="small muted">安裝後全螢幕使用、可離線。iPhone 或 iPad 用 Safari 的「加到主畫面」即可。</p>
-          <div class="mt12"><a class="btn sm primary" href="shier-pian.apk" download>下載 APK（1.0.0）</a></div>
+          <div class="mt12"><a class="btn sm primary" href="shier-pian.apk" download>下載 APK（1.1.0）</a></div>
         </div>`;
       return;
     }
@@ -408,7 +411,7 @@
         <div class="card-h"><b>手機 App</b><span>Android</span></div>
         <p class="small muted">安裝後全螢幕使用、可離線。iPhone 或 iPad 請用 Safari 的「加到主畫面」，一樣可以全螢幕。</p>
         <div class="mt12" style="display:flex;gap:8px;flex-wrap:wrap">
-          <a class="btn sm primary" href="shier-pian.apk" download>下載 APK（1.0.0）</a>
+          <a class="btn sm primary" href="shier-pian.apk" download>下載 APK（1.1.0）</a>
         </div>
       </div>`;
   }
@@ -521,10 +524,12 @@
       if (drillFilter.tag !== "all" && q.tag !== drillFilter.tag) return false;
       return true;
     });
+    const n = drillFilter.count > 0 ? Math.min(drillFilter.count, list.length) : list.length;
+    const timeLabel = drillFilter.minutes ? drillFilter.minutes + " 分鐘" : "不限時";
     app.innerHTML = `
       <div class="eyebrow">題庫</div>
       <h1>${y2025 ? "2025 年真題" : "練習"}</h1>
-      <p class="lead mt8">${y2025 ? "2025 年卷一甲部十題，按考評報告重建，附全港平均得分。" : "按篇章與題型自由組合。每題答完即拆得分點，不是只對答案。"}</p>
+      <p class="lead mt8">${y2025 ? "2025 年卷一甲部八題，按考評報告重建。" : "自己選篇章、題型、題數與時間。"}</p>
 
       ${y2025 ? "" : `
       <div class="card mt16">
@@ -541,28 +546,58 @@
       </div>`}
 
       <div class="card">
-        <div class="card-h"><b>可做題目</b><span>${list.length} 題</span></div>
-        <p class="small muted">選擇題與判斷題即時對答案，並解釋每個選項為甚麼錯；問答題按得分點逐點對照。</p>
-        <div class="mt16"><button class="btn primary block" ${list.length ? "" : "disabled"} onclick="App.startList()">開始（${Math.min(20, list.length)} 題）</button></div>
-        ${list.length > 20 ? '<p class="small muted mt8">每次隨機抽 20 題，做完可以再開新一輪（此組合共 ' + list.length + ' 題）。</p>' : ''}
+        <div class="card-h"><b>題數</b><span>${list.length} 題可選</span></div>
+        <div class="chips" id="fcount">
+          ${[10, 20, 30, 0].map(v => `<span class="chip ${drillFilter.count === v ? "on" : ""}" data-v="${v}">${v ? v + " 題" : "全部"}</span>`).join("")}
+        </div>
+        <div class="card-h mt16"><b>限時</b></div>
+        <div class="chips" id="fmin">
+          ${[0, 10, 20, 30, 45].map(v => `<span class="chip ${drillFilter.minutes === v ? "on" : ""}" data-v="${v}">${v ? v + " 分鐘" : "不限時"}</span>`).join("")}
+        </div>
       </div>
 
-      <div class="card flat">
-        <div class="card-h"><b>做題次序建議</b></div>
-        <p class="small muted">先做「字詞」，再做「句譯」，然後「內容」，最後「手法」與「比較」。字詞與句譯是保底分，手法與比較是拉分位。</p>
+      <div class="card">
+        <div class="card-h"><b>開始</b><span>${n} 題・${timeLabel}</span></div>
+        <p class="small muted">選擇題與判斷題即時對答案；問答題按得分點逐點對照。</p>
+        <div class="mt16"><button class="btn primary block" ${list.length ? "" : "disabled"} onclick="App.startList()">開始（${n} 題・${timeLabel}）</button></div>
       </div>`;
 
     if (!y2025) {
       $$("#ftext .chip").forEach(c => c.onclick = () => { drillFilter.text = c.dataset.v; renderDrillSetup(app); });
       $$("#ftag .chip").forEach(c => c.onclick = () => { drillFilter.tag = c.dataset.v; renderDrillSetup(app); });
     }
+    $$("#fcount .chip").forEach(c => c.onclick = () => { drillFilter.count = Number(c.dataset.v); renderDrillSetup(app); });
+    $$("#fmin .chip").forEach(c => c.onclick = () => { drillFilter.minutes = Number(c.dataset.v); renderDrillSetup(app); });
   }
 
-  function startSession(qids, kind) {
+  function startSession(qids, kind, minutes) {
     if (!qids.length) return;
     qids.forEach(id => { const q = QUESTIONS.find(x => x.id === id); if (q) delete q._done; });
-    session = { qids: qids, i: 0, results: {}, kind: kind || "drill" };
+    session = { qids: qids, i: 0, results: {}, kind: kind || "drill", limit: (minutes || 0) * 60, start: Date.now() };
     go("#/play");
+  }
+  function fmtTime(sec) {
+    if (sec < 0) sec = 0;
+    const m = Math.floor(sec / 60), ss = sec % 60;
+    return m + ":" + String(ss).padStart(2, "0");
+  }
+  function stopTimer() { if (tick) { clearInterval(tick); tick = null; } }
+  function startTimer() {
+    stopTimer();
+    if (!session || !session.limit) return;
+    const upd = () => {
+      const left = session.limit - Math.floor((Date.now() - session.start) / 1000);
+      const el = $("#timer");
+      if (el) el.textContent = fmtTime(left);
+      if (left <= 0) {
+        stopTimer();
+        session.i = session.qids.length;
+        session.timeUp = true;
+        renderSummary($("#app"));
+      }
+    };
+    upd();
+    tick = setInterval(upd, 1000);
   }
 
   function renderPlay(app) {
@@ -575,6 +610,7 @@
         <a href="#/home" class="muted">← 離開</a>
         <span>第 ${session.i + 1} / ${session.qids.length} 題</span>
         <span class="mk">${q.marks} 分</span>
+        ${session.limit ? '<span class="chip" id="timer">' + fmtTime(session.limit) + "</span>" : ""}
       </div>
       <div class="card">
         <div class="qmeta"><span>${tagName(q.tag)}</span>${q.year ? '<span class="chip acc" style="margin-left:auto">' + q.year + " DSE</span>" : ""}</div>
@@ -585,6 +621,7 @@
         <div class="mt16" id="qfoot"></div>
       </div>`;
     bindQ(q);
+    startTimer();
   }
 
   function qBody(q) {
@@ -723,8 +760,8 @@
     const ts = tagStats();
     const weak = Object.entries(ts).filter(x => x[1].n).sort((a, b) => a[1].pct - b[1].pct).slice(0, 2);
     app.innerHTML = `
-      <div class="eyebrow">完成</div>
-      <h1>這一節做完了</h1>
+      <div class="eyebrow">${session.timeUp ? "時間到" : "完成"}</div>
+      <h1>${session.timeUp ? "時間到，交卷" : "這一節做完了"}</h1>
       <div class="card mt16">
         <div style="display:flex;align-items:center;gap:16px">
           <div class="seal"><b>${trim(total)}</b><span>／ ${marks}</span></div>
@@ -739,23 +776,57 @@
   }
 
   /* ---------- 字詞卡 ---------- */
+  function cardPool() {
+    let list = allWords();
+    if (cardFilter.text !== "all") list = list.filter(w => w.textId === cardFilter.text);
+    return list;
+  }
+  function buildCardQueue() {
+    const list = cardPool();
+    const now = Date.now();
+    const due = list.filter(w => { const st = state.words[w.key]; return !st || st.due <= now; });
+    let pool = shuffle(due.length ? due : list);
+    if (cardFilter.count > 0) pool = pool.slice(0, cardFilter.count);
+    return pool.map(w => w.key);
+  }
+
   function renderCards(app) {
-    if (!cardQueue.length) {
-      cardQueue = dueWords().map(w => w.key);
-      cardIdx = 0;
-    }
-    if (!cardQueue.length) {
-      app.innerHTML = `<div class="eyebrow">字詞</div><h1>今日沒有到期字詞卡</h1>
-        <p class="lead mt8">所有字詞都在記憶區間之內。已掌握 ${learnedCount()} / ${allWords().length} 個。</p>
-        <div class="mt24"><button class="btn block" onclick="App.reviewAll()">隨機複習 10 張</button></div>
-        <div class="mt12"><a class="btn block ghost" href="#/home">返回今日</a></div>`;
+    const inSession = cardQueue.length > 0;
+
+    if (!inSession) {
+      const pool = cardPool();
+      const dueN = pool.filter(w => { const st = state.words[w.key]; return !st || st.due <= Date.now(); }).length;
+      app.innerHTML = `
+        <div class="eyebrow">字詞</div>
+        <h1>字詞卡</h1>
+        <p class="lead mt8">選篇章與張數。每張先顯示整句、標出要考的字，自己答完再翻面。</p>
+        <div class="card mt16">
+          <div class="card-h"><b>篇章</b><span>${pool.length} 張</span></div>
+          <div class="chips" id="ctext">
+            <span class="chip ${cardFilter.text === "all" ? "on" : ""}" data-v="all">全部</span>
+            ${TEXTS.filter(t => t.done).map(t => `<span class="chip ${cardFilter.text === t.id ? "on" : ""}" data-v="${t.id}">${esc(t.short)}</span>`).join("")}
+          </div>
+          <div class="card-h mt16"><b>張數</b><span>到期 ${dueN} 張</span></div>
+          <div class="chips" id="ccount">
+            ${[10, 20, 50, 0].map(v => `<span class="chip ${cardFilter.count === v ? "on" : ""}" data-v="${v}">${v ? v + " 張" : "全部"}</span>`).join("")}
+          </div>
+        </div>
+        <button class="btn primary block" onclick="App.startCards()">開始（${cardFilter.count > 0 ? Math.min(cardFilter.count, pool.length) : pool.length} 張）</button>
+        <p class="footer-note">忘記的卡片明日重出；記住的按 1・2・4・7・15 日遞進。</p>`;
+      $$("#ctext .chip").forEach(c => c.onclick = () => { cardFilter.text = c.dataset.v; renderCards(app); });
+      $$("#ccount .chip").forEach(c => c.onclick = () => { cardFilter.count = Number(c.dataset.v); renderCards(app); });
       return;
     }
+
     const w = allWords().find(x => x.key === cardQueue[cardIdx]);
     if (!w) { cardIdx++; renderCards(app); return; }
     const st = wordState(w.key);
     app.innerHTML = `
-      <div class="qmeta"><span>字詞卡 ${cardIdx + 1} / ${cardQueue.length}</span><span class="mk">第 ${st.box} 級</span></div>
+      <div class="qmeta">
+        <a href="#/cards" class="muted" onclick="App.resetCards(event)">← 重新選擇</a>
+        <span>${cardIdx + 1} / ${cardQueue.length}</span>
+        <span class="mk">第 ${st.box} 級</span>
+      </div>
       <div class="flash ${cardOpen ? "open" : ""}" onclick="App.flip()">
         <div class="cq">${markWord(w.ctx, w.w)}</div>
         <div class="from">${esc(w.text)}・句中「${esc(w.w)}」是甚麼意思？</div>
@@ -768,6 +839,15 @@
       </div>` : '<p class="small muted mt12 center">先在心裡說出意思，再翻卡。</p>'}
       <p class="footer-note">忘記的卡片明日重出；記住的按 1・2・4・7・15 日遞進。</p>`;
   }
+
+  function startCards() {
+    cardQueue = buildCardQueue();
+    cardIdx = 0;
+    cardOpen = false;
+    if (!cardQueue.length) { renderCards($("#app")); return; }
+    renderCards($("#app"));
+  }
+
   function flip() {
     cardOpen = !cardOpen;
     renderCards($("#app"));
@@ -793,8 +873,9 @@
     renderCards($("#app"));
   }
   function reviewAll() {
-    cardQueue = shuffle(allWords()).slice(0, 10).map(w => w.key);
+    cardQueue = shuffle(cardPool()).slice(0, 10).map(w => w.key);
     cardIdx = 0;
+    cardOpen = false;
     renderCards($("#app"));
   }
 
@@ -962,12 +1043,14 @@
         return true;
       });
       let ids = shuffle(list.map(q => q.id));
-      if (ids.length > 20) ids = ids.slice(0, 20);
-      startSession(ids, "drill");
+      if (drillFilter.count > 0) ids = ids.slice(0, drillFilter.count);
+      startSession(ids, "drill", drillFilter.minutes);
     },
     answerMC, answerTF, submitFill, submitShort, next,
     redo: id => startSession([id], "drill"),
     flip, cardAnswer, reviewAll,
+    startCards: () => startCards(),
+    resetCards: (e) => { if (e) e.preventDefault(); cardQueue = []; cardIdx = 0; cardOpen = false; go("#/cards"); },
     toggleSent: el => el.classList.toggle("open"),
     toggleWord: (e, el) => { e.stopPropagation(); el.classList.toggle("open"); },
     toggleAll: () => {
