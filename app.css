@@ -283,7 +283,8 @@ nav.tabs a.on .g{color:var(--accent);opacity:1}
 .btn.primary .m-ripple { background: radial-gradient(circle, rgba(255,255,255,.45) 0%, rgba(255,255,255,0) 66%); }
 [data-theme="dark"] .m-ripple { background: radial-gradient(circle, rgba(91,141,239,.35) 0%, rgba(91,141,239,0) 68%); }
 @keyframes ripple { to { transform: scale(1); opacity: 0; } }
-.btn > *, .chip > * { position: relative; z-index: 1; }
+.btn > :not(.m-ripple), .chip > :not(.m-ripple) { position: relative; z-index: 1; }
+.m-ripple { position: absolute !important; }
 
 /* 按鈕回彈 */
 .btn, .chip, .opt, nav.tabs a { transition: transform .16s var(--ease-out), background-color .16s linear, border-color .16s linear, color .16s linear; }
