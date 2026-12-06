@@ -295,7 +295,7 @@
         <div class="card-h"><b>手機 App</b><span>Android</span></div>
         <p class="small muted">安裝後全螢幕使用、可離線。iPhone 或 iPad 請用 Safari 的「加到主畫面」，一樣可以全螢幕。</p>
         <div class="mt12" style="display:flex;gap:8px;flex-wrap:wrap">
-          <a class="btn sm primary" href="十二篇.apk" download>下載 APK（1.0.0）</a>
+          <a class="btn sm primary" href="shier-pian.apk" download>下載 APK（1.0.0）</a>
         </div>
       </div>`;
   }
